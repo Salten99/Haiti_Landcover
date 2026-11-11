@@ -1,2 +1,5 @@
 __pycache__/
 .impeccable/
+
+# Confirmed farm plot outlines (partner farmer locations) -- local preview only, never on the public site.
+data/confirmed_plots.geojson
