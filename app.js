@@ -9,6 +9,7 @@ const NODATA = 255;
 const LOW_CONF = 50;
 const OPEN_LAND = 3;
 // public by design on a static site: restrict the key to this site's origins in MapTiler
+const HAITI = [[-74.6, 17.9], [-71.5, 20.2]]; // [lng, lat] SW, NE: Haiti plus a small margin; both maps stay inside it
 const IMAGERY = "https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=T1SZ7GfKYDi8J2dFzGG9";
 const IMAGERY_ATTR = '<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">© MapTiler</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>';
 const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
@@ -105,7 +106,8 @@ async function inspect(lat, lng) {
 }
 
 // ---------------------------------------------------------------- 2D map (Leaflet)
-const map = L.map("map", { zoomControl: true, preferCanvas: true }).setView([18.95, -71.94], 10);
+const map = L.map("map", { zoomControl: true, preferCanvas: true, minZoom: 8,
+  maxBounds: HAITI.map(([x, y]) => [y, x]), maxBoundsViscosity: 1 }).setView([18.95, -71.94], 10);
 L.tileLayer(IMAGERY, { tileSize: 512, zoomOffset: -1, maxZoom: 18, attribution: IMAGERY_ATTR }).addTo(map);
 const drawn = new L.FeatureGroup().addTo(map);
 const AOI_HALO = { color: "#16201a", weight: 6, opacity: 0.55, fill: false };
@@ -157,7 +159,7 @@ const map3d = !HAS_WEBGL ? NO_3D : new maplibregl.Map({
     },
     layers: [{ id: "imagery", type: "raster", source: "imagery" }],
   },
-  center: [-71.94, 18.95], zoom: 9.6, pitch: 35, bearing: -15, maxPitch: 75,
+  center: [-71.94, 18.95], zoom: 9.6, pitch: 35, bearing: -15, maxPitch: 75, maxBounds: HAITI,
 });
 map3d.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
 map3d.on("click", async (e) => {
@@ -513,7 +515,7 @@ function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   const out = { mode: p.get("m"), view: p.get("v") };
   const c = (p.get("c") || "").split(",").map(Number);
-  if (c.length === 3 && c.every(Number.isFinite) && Math.abs(c[0]) <= 90 && Math.abs(c[1]) <= 180) out.center = c;
+  if (c.length === 3 && c.every(Number.isFinite) && c[0] >= HAITI[0][1] && c[0] <= HAITI[1][1] && c[1] >= HAITI[0][0] && c[1] <= HAITI[1][0]) out.center = c; // else: whole area
   const ring = (p.get("a") || "").split(";").map((s) => s.split(",").map(Number)).filter((v) => v.length === 2 && v.every(Number.isFinite));
   if (ring.length >= 4) out.aoi = { type: "Feature", properties: { source: "shared link" }, geometry: { type: "Polygon", coordinates: [ring] } };
   return out;
