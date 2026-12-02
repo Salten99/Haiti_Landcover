@@ -21,7 +21,7 @@ class RangeHandler(SimpleHTTPRequestHandler):
             return super().send_head()
         size = os.path.getsize(path)
         start, end = int(m[1]), min(int(m[2] or size - 1), size - 1)
-        if start >= size:
+        if start >= size or start > end:
             self.send_error(416)
             return None
         f = open(path, "rb")

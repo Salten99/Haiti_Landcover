@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Central Plateau Land Cover</title>
   <meta name="description" content="Draw or upload an area in Haiti's Central Plateau and get its 2025 land-cover breakdown from a Sentinel-2 random-forest model.">
-  <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f2f3ef">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#12261c">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
@@ -29,7 +29,7 @@
     <button id="about-btn" class="link-btn" type="button">About the map</button>
   </header>
   <div id="banner" class="banner">
-    <p><strong>Not yet independently validated.</strong> About 3 in 4 pixels were right in testing, so treat areas as estimates.</p>
+    <p><strong>Not yet independently validated.</strong> Accuracy is still being checked, so treat areas as estimates.</p>
     <button id="banner-close" type="button" class="icon-btn" aria-label="Dismiss notice">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
@@ -73,14 +73,14 @@
             <tbody></tbody>
           </table>
           <div class="sure">
-            <h3>How sure is the model?</h3>
+            <h3 class="conf-only">How sure is the model?</h3>
             <dl class="facts">
-              <div><dt>Mean confidence</dt><dd id="confidence"></dd></div>
-              <div><dt>Area under 50% confidence</dt><dd id="low-conf"></dd></div>
+              <div class="conf-only"><dt>Mean confidence</dt><dd id="confidence"></dd></div>
+              <div class="conf-only"><dt>Area under 50% confidence</dt><dd id="low-conf"></dd></div>
               <div id="nodata-row"><dt>No data (cloud)</dt><dd id="nodata"></dd></div>
             </dl>
             <p id="warning" class="warning" hidden></p>
-            <button id="show-where" class="btn quiet" type="button">Show where it is unsure</button>
+            <button id="show-where" class="btn quiet conf-only" type="button">Show where it is unsure</button>
           </div>
           <div class="btn-row">
             <button id="dl-csv" class="btn" type="button">Download CSV</button>
@@ -92,7 +92,7 @@
 
       <section class="step">
         <h2>Map</h2>
-        <fieldset class="view">
+        <fieldset class="view conf-only">
           <legend class="sr-only">What the map shows</legend>
           <label><input type="radio" name="view" value="class" checked> Land cover</label>
           <label><input type="radio" name="view" value="conf"> Model confidence</label>
@@ -106,6 +106,19 @@
           <span class="ramp-labels"><span>Unsure</span><span>Sure</span></span>
         </div>
         <p class="hint"><span class="swatch outline" aria-hidden="true"></span>Dashed line: the mapped area, about 2,200&nbsp;km²</p>
+        <div id="plots-wrap" class="plots" hidden>
+          <label class="check"><input type="checkbox" id="plots"> Confirmed farm plots</label>
+          <ul id="plots-legend" class="legend" hidden></ul>
+          <p class="hint">Partner and survey plots, outlined by crop. Local data only: not on the public site.</p>
+        </div>
+        <div id="dets-wrap" class="plots" hidden>
+          <label class="check"><input type="checkbox" id="dets"> Detections by hedge-edge score</label>
+          <ul class="legend">
+            <li><span class="swatch line" style="border-color:#d400ff" aria-hidden="true"></span><span class="what">Top 10%</span><span class="blurb" id="dets-top"></span></li>
+            <li><span class="swatch line" style="border-color:#9aa0a6" aria-hidden="true"></span><span class="what">Other</span><span class="blurb" id="dets-rest"></span></li>
+          </ul>
+          <p class="hint">V7 detector output on the Boucan-Carré and Thomonde test areas, ranked by how much greener the outline is than the inside (dry-season NDVI). Local data only.</p>
+        </div>
       </section>
     </aside>
 
@@ -131,10 +144,10 @@
 
   <dialog id="about" aria-labelledby="about-title">
     <h2 id="about-title">About this map</h2>
-    <p>Covers about 2,200&nbsp;km² of the Central Plateau around Lake Péligre, Mirebalais and Hinche. Each 20&nbsp;m pixel is classed as Farmland, Forest, Water or Open land for the 2025 growing season. A random-forest model reads Sentinel-2 imagery from three periods: before planting (Feb–Mar), mid-season (May–Jun) and after harvest (Aug–Sep).</p>
-    <p><strong>How far to trust it.</strong> The model learned from labelled fields inside this same area. In cross-validation it gets about 3 in 4 pixels right, so read small areas with care. <em>Confidence</em> is the model's own probability for the class shown; faded colours on the map mark pixels under 50%. An independent accuracy check against ground-truth points is in progress.</p>
+    <p>Covers about 2,200&nbsp;km² of the Central Plateau around Lake Péligre, Mirebalais and Hinche. Each 20&nbsp;m pixel is classed as Trees, Water or Open land for the 2025 growing season. A random-forest model reads Sentinel-2 imagery from three periods: before planting (Feb–Mar), mid-season (May–Jun) and after harvest (Aug–Sep).</p>
+    <p><strong>How far to trust it.</strong> The model learned from labelled fields inside this same area. Read small areas with care. This 3-class version has no confidence layer. An independent accuracy check against ground-truth points is in progress.</p>
     <p><strong>Seasons vary.</strong> The image periods follow the Central Plateau calendar: first season about March–June, a dry July, second season about August–November. Fields planted off this calendar, or left unplanted in a dry year, can be misread as Open land.</p>
-    <p><strong>Classes.</strong> “Open land” (the model's <em>Bare</em> class) means not farmed and not tree-covered: grassland, shrubland, bare soil, rock, roads and buildings. “Potential farmland” is Farmland plus Open land, the land that could be farmed.</p>
+    <p><strong>Classes.</strong> “Open land” is everything not tree-covered or water: farmland, grassland, shrubland, bare soil, rock, roads and buildings. “Potential farmland” is all Open land, the land that could be farmed.</p>
     <p><strong>Your data.</strong> Areas you draw or upload stay in your browser and are never uploaded. No farmer or plot data is in this site.</p>
     <p class="hint" id="about-meta"></p>
     <button id="about-close" class="btn primary" type="button">Close</button>

@@ -98,7 +98,7 @@ async function inspect(lat, lng) {
                                                        samples: [0, 1], fillValue: NODATA, resampleMethod: "nearest" });
     const k = state.meta.classes.find((x) => x.code === c);
     html = k
-      ? `<strong>${k.name}</strong><br>Model confidence ${v}%${v < LOW_CONF ? " (unsure)" : ""}`
+      ? `<strong>${k.name}</strong>` + (v === NODATA ? "" : `<br>Model confidence ${v}%${v < LOW_CONF ? " (unsure)" : ""}`)
       : "No data here: cloud in the 2025 images.";
   }
   $("inspect-live").textContent = html.replace(/<br>/g, ". ").replace(/<[^>]+>/g, ""); // popups aren't announced
@@ -431,9 +431,11 @@ function render(s) {
   $("results-body").hidden = false;
 
   $("potential").textContent = `${ha10(pot)} ha`;
-  const part = (code) => s.classes.find((k) => k.code === code).ha;
-  $("potential-sub").textContent = `${ha10(part(0))} ha farmland plus ${ha10(part(OPEN_LAND))} ha open land `
-    + `(grass, shrub, rock, roads, buildings): ${fmt((pot / s.mapped) * 100)}% of the ${ha10(s.mapped)} ha analysed`;
+  const part = (code) => s.classes.find((k) => k.code === code)?.ha ?? 0; // 3-class maps have no Farmland
+  const ofMapped = `${fmt((pot / s.mapped) * 100)}% of the ${ha10(s.mapped)} ha analysed`;
+  $("potential-sub").textContent = state.meta.classes.some((k) => k.code === 0)
+    ? `${ha10(part(0))} ha farmland plus ${ha10(part(OPEN_LAND))} ha open land (grass, shrub, rock, roads, buildings): ${ofMapped}`
+    : `all open land (farmland, grass, shrub, rock, roads, buildings): ${ofMapped}`;
   const tbody = $("class-table").querySelector("tbody");
   tbody.innerHTML = "";
   for (const k of s.classes) {
@@ -447,6 +449,7 @@ function render(s) {
   $("confidence").textContent = s.meanConfidence == null ? "–" : `${fmt(s.meanConfidence)}%`;
   $("low-conf").textContent = s.lowShare == null ? "–" : `${fmt(s.lowShare * 100)}%`;
   $("nodata-row").hidden = !(s.nodata > 0.5);
+  $("nodata-row").closest(".sure").hidden = state.meta.confidence === false && !(s.nodata > 0.5); // nothing to show
   $("nodata").textContent = `${ha10(s.nodata)} ha`;
   const warn = $("warning");
   warn.hidden = !(s.lowShare > 0.3);
@@ -537,8 +540,10 @@ $("about-close").onclick = () => $("about").close();
   $("legend").innerHTML = state.meta.classes
     .map((k) => `<li><span class="swatch${k.code === OPEN_LAND ? " hatch" : ""}" style="background-color:${k.color}" aria-hidden="true"></span>`
       + `<span class="what">${k.name}</span><span class="blurb">${k.blurb}</span></li>`)
-    .join("") + `<li><span class="swatch" style="background-color:#d9a21f;opacity:.45" aria-hidden="true"></span>`
-      + `<span class="what">Faded colour</span><span class="blurb">the model is unsure (under 50% confidence)</span></li>`;
+    .join("") + (state.meta.confidence === false ? "" : `<li><span class="swatch" style="background-color:#ecd397" aria-hidden="true"></span>`
+      + `<span class="what">Faded colour</span><span class="blurb">the model is unsure (under 50% confidence)</span></li>`);
+  // maps without a confidence band (meta "confidence": false) hide the confidence UI
+  if (state.meta.confidence === false) document.querySelectorAll(".conf-only").forEach((e) => (e.hidden = true));
   $("about-meta").textContent = `Map version ${state.meta.version}. ${state.meta.sources}`;
 
   const opacity = +$("opacity").value, t = state.meta.training_bbox;
@@ -569,9 +574,10 @@ $("about-close").onclick = () => $("about").close();
     syncAoi3d();
     map3d.on("idle", () => tilesSettled("3d"));
   });
+  loadPlots(); loadDetections(); // after the block above, so the 3D plot layers can sit under the area outline
 
   // restore a shared link, else show the whole mapped area
-  if (h.view === "conf") setView("conf");
+  if (h.view === "conf" && state.meta.confidence !== false) setView("conf"); // old links into a map without confidence
   if (h.mode === "2d" || !HAS_WEBGL) setMode("2d");
   if (!HAS_WEBGL) $("mode-switch").hidden = true;
   if (h.center) flyToNow(h.center);
@@ -580,6 +586,83 @@ $("about-close").onclick = () => $("about").close();
   writeHash();
   setTimeout(() => { if (!state.firstTile && !$("map-status").classList.contains("error")) $("map-status-msg").textContent = "Still loading land cover… (slow connection)"; }, 8000);
 })().catch((err) => mapError(`The map data didn't load (${err.message}). Check your connection and reload the page.`));
+
+// ---------------------------------------------------------------- confirmed plots (local data only)
+// data/confirmed_plots.geojson holds partner farm locations, so it is gitignored and never on the
+// public site: there the fetch 404s and the toggle stays hidden. Made by national_map.py export-plots.
+const PLOT_CROPS = [ // [crop, outline, halo]; the halo keeps a dark outline visible on dark imagery
+  ["Maize", "#43a047", "#000"], ["Beans", "#e53935", "#000"], ["Rice", "#111111", "#fff"],
+  ["Peanut", "#ffffff", "#000"], ["Other", "#bdbdbd", "#000"],
+];
+async function loadPlots() {
+  let gj;
+  try {
+    const r = await fetch(DATA + "confirmed_plots.geojson");
+    if (!r.ok) return;
+    gj = await r.json();
+  } catch {
+    return;
+  }
+  const style = Object.fromEntries(PLOT_CROPS.map(([c, line, halo]) => [c, { line, halo }]));
+  const of = (f) => style[f.properties.crop] || style.Other;
+  const group = L.layerGroup([
+    L.geoJSON(gj, { interactive: false, style: (f) => ({ color: of(f).halo, weight: 4, opacity: 0.5, fill: false }) }),
+    L.geoJSON(gj, { interactive: false, style: (f) => ({ color: of(f).line, weight: 2, opacity: 1, fill: false }) }),
+  ]);
+  const match = (k) => ["match", ["get", "crop"], ...PLOT_CROPS.flatMap(([c, line, halo]) => [c, k === "line" ? line : halo]), style.Other[k]];
+  const show = (on) => {
+    if (on) group.addTo(map);
+    else group.remove();
+    for (const id of ["plots-halo", "plots-line"]) if (map3d.getLayer(id)) map3d.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    $("plots-legend").hidden = !on;
+  };
+  map3dReady.then(() => {
+    map3d.addSource("plots", { type: "geojson", data: gj });
+    map3d.addLayer({ id: "plots-halo", type: "line", source: "plots", layout: { visibility: "none" },
+      paint: { "line-color": match("halo"), "line-width": 4, "line-opacity": 0.5 } }, "aoi-fill");
+    map3d.addLayer({ id: "plots-line", type: "line", source: "plots", layout: { visibility: "none" },
+      paint: { "line-color": match("line"), "line-width": 2 } }, "aoi-fill");
+    show($("plots").checked); // the box may have been ticked before the 3D map was ready
+  });
+  const counts = {};
+  for (const f of gj.features) counts[f.properties.crop] = (counts[f.properties.crop] || 0) + 1;
+  $("plots-legend").innerHTML = PLOT_CROPS.filter(([c]) => counts[c])
+    .map(([c, line]) => `<li><span class="swatch line" style="border-color:${line}" aria-hidden="true"></span>`
+      + `<span class="what">${c}</span><span class="blurb">${counts[c].toLocaleString()} plots</span></li>`).join("");
+  $("plots").onchange = (e) => show(e.target.checked);
+  $("plots-wrap").hidden = false;
+}
+
+// data/hedge_detections.geojson: detector output scored by hedge-edge NDVI (local only, gitignored).
+// Made by field-boundaries/scripts/hedges/export_rescore_web.py.
+async function loadDetections() {
+  let gj;
+  try {
+    const r = await fetch(DATA + "hedge_detections.geojson");
+    if (!r.ok) return;
+    gj = await r.json();
+  } catch {
+    return;
+  }
+  const color = (top) => (top ? "#d400ff" : "#9aa0a6");
+  const group = L.geoJSON(gj, { interactive: false, style: (f) => ({ color: color(f.properties.top), weight: f.properties.top ? 2.5 : 1, fill: false }) });
+  const show = (on) => {
+    if (on) group.addTo(map);
+    else group.remove();
+    if (map3d.getLayer("dets")) map3d.setLayoutProperty("dets", "visibility", on ? "visible" : "none");
+  };
+  map3dReady.then(() => {
+    map3d.addSource("dets", { type: "geojson", data: gj });
+    map3d.addLayer({ id: "dets", type: "line", source: "dets", layout: { visibility: "none" },
+      paint: { "line-color": ["case", ["get", "top"], color(true), color(false)], "line-width": ["case", ["get", "top"], 2.5, 1] } }, "aoi-fill");
+    show($("dets").checked);
+  });
+  const top = gj.features.filter((f) => f.properties.top).length;
+  $("dets-top").textContent = `${top.toLocaleString()} detections`;
+  $("dets-rest").textContent = `${(gj.features.length - top).toLocaleString()} detections`;
+  $("dets").onchange = (e) => show(e.target.checked);
+  $("dets-wrap").hidden = false;
+}
 
 function flyToNow([lat, lng, z2d]) {
   if (state.mode === "3d") map3d.jumpTo({ center: [lng, lat], zoom: z2d - 1 });

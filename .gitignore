@@ -3,3 +3,5 @@ __pycache__/
 
 # Confirmed farm plot outlines (partner farmer locations) -- local preview only, never on the public site.
 data/confirmed_plots.geojson
+# Detector output scored for hedge edges (field-boundaries/scripts/hedges) -- local preview only.
+data/hedge_detections.geojson
