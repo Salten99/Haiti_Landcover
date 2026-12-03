@@ -1,14 +1,14 @@
 {
-  "version": "2025.2-central-plateau-3class-v2-preliminary",
-  "file": "landcover_2025_20m.tif",
+  "version": "2025.4-central-plateau-10m-osm-urban-preliminary",
+  "file": "landcover_2025_10m.tif",
   "nodata": 255,
   "bounds": [
     -72.15091021751799,
     18.729069697924533,
-    -71.73131021751799,
+    -71.73121021751798,
     19.173269697924532
   ],
-  "res": 0.0002,
+  "res": 0.0001,
   "training_bbox": [
     -72.15091,
     18.72907,
@@ -17,11 +17,18 @@
   ],
   "classes": [
     {
+      "code": 0,
+      "name": "Farmland",
+      "color": "#d9a21f",
+      "potential": true,
+      "blurb": "fields the model reads as peanut or beans"
+    },
+    {
       "code": 1,
-      "name": "Trees",
+      "name": "Forest",
       "color": "#2f6b3f",
       "potential": false,
-      "blurb": "forest, woodland, tree crops"
+      "blurb": "trees, woodland, tree crops"
     },
     {
       "code": 2,
@@ -32,12 +39,20 @@
     },
     {
       "code": 3,
-      "name": "Open land",
+      "name": "Bare",
       "color": "#e4e0d9",
       "potential": true,
-      "blurb": "farmland, grass, shrub, bare soil, rock, roads, buildings"
+      "blurb": "grass, shrub, bare soil, rock, roads"
+    },
+    {
+      "code": 4,
+      "name": "Urban",
+      "color": "#c0392b",
+      "potential": false,
+      "blurb": "towns and buildings mapped in OpenStreetMap"
     }
   ],
-  "sources": "Sentinel-2 L2A 2025 seasonal composites; 3-class random forest (v2, retrain_3class.py) trained on digitised polygons plus consensus points in the Central Plateau.",
+  "sources": "Sentinel-2 2025 composites; Rushing & Rudzinski random-forest rebuild at 10 m (rebuild_original_map.py 10m), Peanut and Beans merged into Farmland; Urban is OpenStreetMap town outlines and building footprints.",
+  "pipeline_commit": "d297436-dirty",
   "confidence": false
 }

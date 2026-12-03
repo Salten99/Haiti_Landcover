@@ -33,13 +33,31 @@ async function renderTile(canvas, [west, south, east, north], from, view = state
   const b = state.meta.bounds;
   if (east < b[0] || west > b[2] || north < b[1] || south > b[3]) return canvas;
   const w = canvas.width, h = canvas.height;
-  // shortcut: linear latitude within a Web-Mercator tile; error is sub-pixel at Haiti's latitude
-  const [cls, conf] = await state.tiff.readRasters({ bbox: [west, south, east, north], width: w, height: h,
-                                                     samples: [0, 1], fillValue: NODATA, resampleMethod: "nearest" })
+  // Read whole source pixels and place each screen pixel ourselves. readRasters({bbox}) snaps the bbox out to
+  // whole pixels and stretches that onto the tile, which shifted every tile by up to a pixel, differently per tile.
+  const lv = await levels();
+  const lvl = [...lv].reverse().find((l) => l.rx <= (east - west) / w) ?? lv[0]; // coarsest level still finer than the screen
+  const c0 = Math.max(0, Math.floor((west - lvl.x0) / lvl.rx)), c1 = Math.min(lvl.w, Math.ceil((east - lvl.x0) / lvl.rx));
+  const r0 = Math.max(0, Math.floor((lvl.y1 - north) / lvl.ry)), r1 = Math.min(lvl.h, Math.ceil((lvl.y1 - south) / lvl.ry));
+  if (c1 <= c0 || r1 <= r0) return canvas;
+  const [scls, sconf] = await lvl.im.readRasters({ window: [c0, r0, c1, r1], samples: [0, 1] })
     .catch((err) => {
       if (from === state.mode) mapError(`Some of the land cover didn't load (${err.message}). Check your connection and reload the page.`);
       throw err;
     });
+  const sw = c1 - c0, sh = r1 - r0;
+  const col = Array.from({ length: w }, (_, x) => Math.floor((west + ((x + 0.5) / w) * (east - west) - lvl.x0) / lvl.rx) - c0);
+  const yN = merc(north), yS = merc(south); // tiles are Web Mercator: latitude is not linear down a tile
+  const row = Array.from({ length: h }, (_, y) => Math.floor((lvl.y1 - unmerc(yN + ((y + 0.5) / h) * (yS - yN))) / lvl.ry) - r0);
+  const cls = new Uint8Array(w * h).fill(NODATA), conf = new Uint8Array(w * h).fill(NODATA);
+  for (let y = 0; y < h; y++) {
+    if (row[y] < 0 || row[y] >= sh) continue;
+    for (let x = 0; x < w; x++) {
+      if (col[x] < 0 || col[x] >= sw) continue;
+      const s = row[y] * sw + col[x];
+      cls[y * w + x] = scls[s]; conf[y * w + x] = sconf[s];
+    }
+  }
   const ctx = canvas.getContext("2d");
   const img = ctx.createImageData(w, h);
   let painted = 0;
@@ -57,6 +75,23 @@ async function renderTile(canvas, [west, south, east, north], from, view = state
   ctx.putImageData(img, 0, 0);
   if (painted) tilesSettled(from);
   return canvas;
+}
+
+const merc = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+const unmerc = (y) => (Math.atan(Math.sinh(y)) * 180) / Math.PI;
+
+// the full-resolution image and its overviews, finest first, each with its pixel size in degrees
+async function levels() {
+  if (!state.levels) state.levels = (async () => {
+    const n = await state.tiff.getImageCount(), base = await state.tiff.getImage(0);
+    const [x0, y0, x1, y1] = base.getBoundingBox(), out = [];
+    for (let i = 0; i < n; i++) {
+      const im = i ? await state.tiff.getImage(i) : base, w = im.getWidth(), h = im.getHeight();
+      out.push({ im, w, h, x0, y1, rx: (x1 - x0) / w, ry: (y1 - y0) / h });
+    }
+    return out;
+  })();
+  return state.levels;
 }
 
 // also runs when a map finishes loading: a view with no land cover never paints a tile
@@ -94,8 +129,9 @@ async function inspect(lat, lng) {
   const b = state.meta.bounds, r = state.meta.res / 2;
   let html = "Outside the mapped area.";
   if (lng > b[0] && lng < b[2] && lat > b[1] && lat < b[3]) {
-    const [[c], [v]] = await state.tiff.readRasters({ bbox: [lng - r, lat - r, lng + r, lat + r], width: 1, height: 1,
-                                                       samples: [0, 1], fillValue: NODATA, resampleMethod: "nearest" });
+    const [lvl] = await levels(); // the exact pixel under the click, not a bbox snapped to whole pixels
+    const cx = Math.floor((lng - lvl.x0) / lvl.rx), cy = Math.floor((lvl.y1 - lat) / lvl.ry);
+    const [[c], [v]] = await lvl.im.readRasters({ window: [cx, cy, cx + 1, cy + 1], samples: [0, 1] });
     const k = state.meta.classes.find((x) => x.code === c);
     html = k
       ? `<strong>${k.name}</strong>` + (v === NODATA ? "" : `<br>Model confidence ${v}%${v < LOW_CONF ? " (unsure)" : ""}`)
@@ -431,10 +467,12 @@ function render(s) {
   $("results-body").hidden = false;
 
   $("potential").textContent = `${ha10(pot)} ha`;
-  const part = (code) => s.classes.find((k) => k.code === code)?.ha ?? 0; // 3-class maps have no Farmland
+  const part = (code) => s.classes.find((k) => k.code === code)?.ha ?? 0;
   const ofMapped = `${fmt((pot / s.mapped) * 100)}% of the ${ha10(s.mapped)} ha analysed`;
-  $("potential-sub").textContent = state.meta.classes.some((k) => k.code === 0)
-    ? `${ha10(part(0))} ha farmland plus ${ha10(part(OPEN_LAND))} ha open land (grass, shrub, rock, roads, buildings): ${ofMapped}`
+  const crops = s.classes.filter((k) => k.potential && k.code !== OPEN_LAND); // none on the 3-class map
+  const openName = state.meta.classes.find((k) => k.code === OPEN_LAND)?.name.toLowerCase() ?? "open land";
+  $("potential-sub").textContent = crops.length
+    ? `${ha10(crops.reduce((a, k) => a + k.ha, 0))} ha farmland${crops.length > 1 ? ` (${crops.map((k) => k.name.toLowerCase()).join(", ")})` : ""} plus ${ha10(part(OPEN_LAND))} ha ${openName} land: ${ofMapped}`
     : `all open land (farmland, grass, shrub, rock, roads, buildings): ${ofMapped}`;
   const tbody = $("class-table").querySelector("tbody");
   tbody.innerHTML = "";
