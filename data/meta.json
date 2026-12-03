@@ -1,5 +1,5 @@
 {
-  "version": "2025.5-central-plateau-10m-osm-urban-roads-preliminary",
+  "version": "2025.6-central-plateau-10m-osm-urban-roads-gapfill-preliminary",
   "file": "landcover_2025_10m.tif",
   "nodata": 255,
   "bounds": [
@@ -59,7 +59,7 @@
       "blurb": "roads mapped in OpenStreetMap, drawn 10 m wide"
     }
   ],
-  "sources": "Sentinel-2 2025 composites; Rushing & Rudzinski random-forest rebuild at 10 m (rebuild_original_map.py 10m), Peanut and Beans merged into Farmland; Urban is OpenStreetMap town outlines and building footprints; Road is OpenStreetMap roads (footpaths left out), one pixel wide.",
+  "sources": "Sentinel-2 2025 composites; Rushing & Rudzinski random-forest rebuild at 10 m (rebuild_original_map.py 10m gapfill; the south, where the GEE Feb-Mar composite has a hole, uses the Planetary Computer Feb-Mar composite), Peanut and Beans merged into Farmland; Urban is OpenStreetMap town outlines and building footprints; Road is OpenStreetMap roads (footpaths left out), one pixel wide.",
   "pipeline_commit": "d297436-dirty",
   "confidence": false
 }

@@ -10,7 +10,7 @@ https://salten99.github.io/Haiti_Landcover/
 
 ## Status
 
-**Preliminary.** The model is trained and applied in the same Central Plateau area. On independent validation points, collapsed to open land, trees and water, it scores about 77% (`rebuild_original_map.py 10m`, `assess_validation.py`). About 17% of the area has no usable imagery and is left blank. A country-wide version is planned once the imagery-source question is settled (see `national_map.py`).
+**Preliminary.** The model is trained and applied in the same Central Plateau area. On independent validation points, collapsed to open land, trees and water, it scores about 77% (76.5% on all 94 points; `rebuild_original_map.py 10m gapfill`, `assess_validation.py`). The Earth Engine Feb–Mar composite has a hole over the south (17% of the area); there the same model reads the Planetary Computer Feb–Mar composite instead (`fill_pre_season_gap.py`), so the whole area is mapped. A country-wide version is planned once the imagery-source question is settled (see `national_map.py`).
 
 ## How the map is made
 

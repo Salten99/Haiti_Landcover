@@ -29,7 +29,7 @@
     <button id="about-btn" class="link-btn" type="button">About the map</button>
   </header>
   <div id="banner" class="banner">
-    <p><strong>Not yet independently validated.</strong> Accuracy is still being checked, so treat areas as estimates.</p>
+    <p><strong>About 77% accurate.</strong> Checked against independent ground points, so treat areas as estimates.</p>
     <button id="banner-close" type="button" class="icon-btn" aria-label="Dismiss notice">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
@@ -145,7 +145,7 @@
   <dialog id="about" aria-labelledby="about-title">
     <h2 id="about-title">About this map</h2>
     <p>Covers about 2,200&nbsp;km² of the Central Plateau around Lake Péligre, Mirebalais and Hinche. Each 10&nbsp;m pixel is classed as Farmland, Forest, Water, Bare, Urban or Road for the 2025 growing season. A random-forest model reads Sentinel-2 imagery from three periods: before planting (Feb–Mar), mid-season (May–Jun) and after harvest (Aug–Sep).</p>
-    <p><strong>How far to trust it.</strong> The model learned from peanut and bean plots inside this same area. Read small areas with care. This version has no confidence layer. On independent check points, grouped into open land, trees and water, it is about 77% accurate (the earlier 3-class map scored 80%). About a sixth of the area has no usable imagery and is left blank.</p>
+    <p><strong>How far to trust it.</strong> The model learned from peanut and bean plots inside this same area. Read small areas with care. This version has no confidence layer. On independent check points, grouped into open land, trees and water, it is about 77% accurate (the earlier 3-class map scored 82% on the same points). In the south, where the main February–March image has a gap, the same model reads a second February–March Sentinel-2 composite (Microsoft Planetary Computer).</p>
     <p><strong>Seasons vary.</strong> The image periods follow the Central Plateau calendar: first season about March–June, a dry July, second season about August–November. Fields planted off this calendar, or left unplanted in a dry year, can be misread as Bare.</p>
     <p><strong>Classes.</strong> Farmland is fields the model reads as peanut or beans, the two crops it was trained on; other crops usually land here too. Bare is grassland, shrubland, bare soil and rock. Urban is everything inside OpenStreetMap town outlines plus every pixel an OpenStreetMap building touches, so towns and houses never count as farmland. Road is every OpenStreetMap road and track (not footpaths), drawn one pixel wide. “Potential farmland” is Farmland plus Bare, the land that could be farmed.</p>
     <p><strong>Your data.</strong> Areas you draw or upload stay in your browser and are never uploaded. No farmer or plot data is in this site.</p>
