@@ -1,6 +1,6 @@
 # Central Plateau Land Cover (Haiti)
 
-A static web page that maps 2025 land cover in about 2,200 km² of Haiti's Central Plateau in five classes, Farmland, Forest, Water, Bare and Urban, at 10 m. You draw a rectangle or polygon, or upload a GeoJSON or KML file. The page then reports hectares and share per class and potential farmland, and lets you download the results as CSV or GeoJSON.
+A static web page that maps 2025 land cover in about 2,200 km² of Haiti's Central Plateau in six classes, Farmland, Forest, Water, Bare, Urban and Road, at 10 m. You draw a rectangle or polygon, or upload a GeoJSON or KML file. The page then reports hectares and share per class and potential farmland, and lets you download the results as CSV or GeoJSON.
 
 The map opens as a 3D terrain view (MapLibre, AWS Terrain Tiles elevation, drag with the right mouse button or Ctrl to tilt and rotate) with a flat 2D view one click away. Drawing an area switches to 2D.
 
@@ -18,7 +18,7 @@ The map is built in the [`land-classification`](https://github.com/Salten99/hait
 
 1. **Imagery:** Sentinel-2 L2A cloud-masked median composites for three 2025 periods (pre-planting Feb–Mar, mid-season May–Jun, post-harvest Aug–Sep), from Google Earth Engine.
 2. **Model:** a rebuild of the Rushing & Rudzinski random forest (91 band and season-statistic features) trained on Peanut/Beans plots and digitised Forest/Bare/Water squares, run on every 10 m pixel (`scripts/rebuild_original_map.py 10m`). The page uses the raw prediction: the OSM cleanup and speck filter lowered accuracy at 10 m (72.4% vs 77.4%).
-3. **Output:** Peanut and Beans merged into Farmland, the model's own Urban folded into Bare, OSM town outlines and every pixel an OSM building touches set to Urban, and the 10 m class map written as a COG plus `data/meta.json` by `scripts/national_map.py export-6class`. This version has no confidence layer, so `meta.json` says `"confidence": false` and the page hides those controls.
+3. **Output:** Peanut and Beans merged into Farmland, the model's own Urban folded into Bare, OSM town outlines and every pixel an OSM building touches set to Urban, OSM roads and tracks (`scripts/fetch_osm_roads.py`, no footpaths) drawn one pixel wide as Road, and the 10 m class map written as a COG plus `data/meta.json` by `scripts/national_map.py export-6class`. This version has no confidence layer, so `meta.json` says `"confidence": false` and the page hides those controls.
 
 No farmer or plot data is published here.
 

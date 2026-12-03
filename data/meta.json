@@ -1,5 +1,5 @@
 {
-  "version": "2025.4-central-plateau-10m-osm-urban-preliminary",
+  "version": "2025.5-central-plateau-10m-osm-urban-roads-preliminary",
   "file": "landcover_2025_10m.tif",
   "nodata": 255,
   "bounds": [
@@ -42,7 +42,7 @@
       "name": "Bare",
       "color": "#e4e0d9",
       "potential": true,
-      "blurb": "grass, shrub, bare soil, rock, roads"
+      "blurb": "grass, shrub, bare soil, rock"
     },
     {
       "code": 4,
@@ -50,9 +50,16 @@
       "color": "#c0392b",
       "potential": false,
       "blurb": "towns and buildings mapped in OpenStreetMap"
+    },
+    {
+      "code": 5,
+      "name": "Road",
+      "color": "#3a3a3a",
+      "potential": false,
+      "blurb": "roads mapped in OpenStreetMap, drawn 10 m wide"
     }
   ],
-  "sources": "Sentinel-2 2025 composites; Rushing & Rudzinski random-forest rebuild at 10 m (rebuild_original_map.py 10m), Peanut and Beans merged into Farmland; Urban is OpenStreetMap town outlines and building footprints.",
+  "sources": "Sentinel-2 2025 composites; Rushing & Rudzinski random-forest rebuild at 10 m (rebuild_original_map.py 10m), Peanut and Beans merged into Farmland; Urban is OpenStreetMap town outlines and building footprints; Road is OpenStreetMap roads (footpaths left out), one pixel wide.",
   "pipeline_commit": "d297436-dirty",
   "confidence": false
 }
